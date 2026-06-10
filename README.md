@@ -123,6 +123,34 @@ gcloud scheduler jobs create http phi-sync-schedule \
 
 Cadence guidance: sub-hour is typical for HIPAA offboarding. Every 5–15 minutes is the sweet spot. Each tick is ~5 seconds for 100 users / 5 groups, so cost is negligible.
 
+### Running `team_sync.py` in Cloud Run too
+
+`team_sync.py` shares this exact deployment model — it's the same kind of one-shot,
+idempotent reconciler (run → apply diff → exit), so it runs as a **Cloud Run Job**
+(not a Service), scheduled by Cloud Scheduler, just like `sync.py`. Same image, same
+four env vars; the only differences:
+
+- **Override the entrypoint.** The `Dockerfile` hardcodes `CMD ["python", "sync.py"]`,
+  so point the Job at the team reconciler instead:
+
+  ```bash
+  gcloud run jobs create team-sync \
+    --image gcr.io/$PROJECT_ID/phi-sync \
+    --region us-central1 \
+    --command python --args team_sync.py \
+    --service-account phi-sync@$PROJECT_ID.iam.gserviceaccount.com \
+    --set-env-vars DAGSTER_CLOUD_ORGANIZATION=your-org,GOOGLE_ADMIN_USER_EMAIL=admin@example.com \
+    --set-secrets DAGSTER_CLOUD_API_TOKEN=phi-sync-dagster-token:latest \
+    --set-secrets GOOGLE_SERVICE_ACCOUNT_KEY_FILE=phi-sync-google-key:latest
+  ```
+
+- **Token must be Enterprise + `EDIT_TEAMS`.** Team mutations are Enterprise-gated
+  server-side; a standard-org token returns `UnauthorizedError`.
+
+You can run both Jobs side by side (one for `ENTITLEMENTS`, one for `TEAM_MAPPINGS`),
+each on its own schedule — just keep any single deployment governed by only one of
+them (see "Two patterns" above).
+
 ## Adding a new customer
 
 1. Create the new Dagster+ deployment (existing process).

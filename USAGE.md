@@ -129,6 +129,13 @@ Each run ensures the team exists, then makes the team's membership match the
 Google group (inviting new users to the org as needed), and optionally re-applies
 the team's deployment grants. Idempotent; schedule it like `sync.py`.
 
+> **Deploys the same as `sync.py`.** `team_sync.py` is the same shape of one-shot,
+> idempotent reconciler, so it runs as a **Cloud Run Job + Cloud Scheduler** exactly
+> like `sync.py` — same image and env vars. Two differences: override the container
+> entrypoint to `team_sync.py` (the `Dockerfile` defaults to `sync.py`), and the token
+> must be Enterprise-capable with `EDIT_TEAMS`. See README → "Running `team_sync.py`
+> in Cloud Run too".
+
 **When to use this over per-user grants:** when you want authorization attached
 once to a team (cleaner audit, one place to manage roles) and membership to flow
 from the group.
